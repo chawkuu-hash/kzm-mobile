@@ -20,6 +20,8 @@ class _AdminScreenState extends State<AdminScreen> {
   String? token;
   Map<String, dynamic>? dashboard;
   List<dynamic> generatorItems = [];
+  List<dynamic> inquiryItems = [];
+  List<dynamic> userItems = [];
   bool busy = false;
   String? message;
   int tab = 0;
@@ -84,9 +86,15 @@ class _AdminScreenState extends State<AdminScreen> {
       if (response.statusCode != 200) throw Exception(data['message'] ?? data['error'] ?? 'Dashboard failed');
       final catalog = await Api.get('generators.php?limit=50');
       final catalogData = jsonDecode(catalog.body) as Map<String, dynamic>;
+      final inquiries = await Api.get('admin.php?action=inquiries', token: token);
+      final inquiryData = jsonDecode(inquiries.body) as Map<String, dynamic>;
+      final users = await Api.get('admin.php?action=users', token: token);
+      final userData = jsonDecode(users.body) as Map<String, dynamic>;
       setState(() {
         dashboard = data;
         generatorItems = catalogData['items'] is List ? catalogData['items'] as List : const [];
+        inquiryItems = inquiryData['items'] is List ? inquiryData['items'] as List : const [];
+        userItems = userData['items'] is List ? userData['items'] as List : const [];
       });
     } catch (e) {
       setState(() => message = '$e');
@@ -207,10 +215,58 @@ class _AdminScreenState extends State<AdminScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (tab == 0) _GeneratorManager(items: generatorItems, search: search)
-                  else Card(child: Padding(padding: const EdgeInsets.all(24), child: Text(tab == 1 ? 'မေးမြန်းမှု စာရင်း' : tab == 2 ? 'အသုံးပြုသူ စာရင်း' : 'Overview'))),
+                  else if (tab == 1)
+                    _AdminInquiries(items: inquiryItems)
+                  else if (tab == 2)
+                    _AdminUsers(items: userItems)
+                  else
+                    const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('Overview'))),
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _AdminInquiries extends StatelessWidget {
+  const _AdminInquiries({required this.items});
+  final List<dynamic> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('မေးမြန်းမှု မရှိပါ')));
+    return Column(
+      children: items.map((raw) {
+        final item = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+        return Card(
+          child: ListTile(
+            title: Text('${item['inquiry_type'] ?? '-'} • ${item['customer_name'] ?? '-'}'),
+            subtitle: Text('Phone: ${item['phone'] ?? '-'}\nStatus: ${item['status'] ?? '-'}'),
+            isThreeLine: true,
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _AdminUsers extends StatelessWidget {
+  const _AdminUsers({required this.items});
+  final List<dynamic> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('အသုံးပြုသူ မရှိပါ')));
+    return Column(
+      children: items.map((raw) {
+        final item = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+        return Card(
+          child: ListTile(
+            title: Text(item['full_name']?.toString() ?? '-'),
+            subtitle: Text('${item['phone'] ?? '-'} • ${item['status'] ?? '-'}'),
+          ),
+        );
+      }).toList(),
     );
   }
 }
